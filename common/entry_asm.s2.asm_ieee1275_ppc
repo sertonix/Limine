@@ -1,0 +1,31 @@
+.extern bss_start
+.extern bss_end
+.extern entry
+
+#.section .entry progbits alloc exec nowrite align=16
+
+    .text
+    .align 2
+    .globl _start
+_start:
+    # Zero out .bss
+    lis     %r8,bss_begin@ha
+    addi    %r8,%r8,bss_begin@l
+    lis     %r9,bss_end@ha
+    addi    %r9,%r9,bss_end@l
+    b       loop_enter
+
+loop:
+    # alignment guaranteed by linker script
+    stw     %r0,0(%r8)
+    addi    %r8,%r8,4
+loop_enter:
+    cmpw    0,%r8,%r9
+    bge     loop
+
+    # OFW provided stack is at least 32K bytes according to
+    # https://www.openfirmware.org/1275/bindings/ppc/release/ppc-2_1.html#REF27292
+
+    b entry
+
+#.section .note.GNU-stack noalloc noexec nowrite progbits

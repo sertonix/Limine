@@ -853,4 +853,83 @@ fail:
     pmm_free(handles, handles_size);
 }
 
+#elif defined(IEEE1275)
+
+int disk_read_sectors(struct volume *volume, void *buf, uint64_t block, size_t count) {
+    count *= volume->sector_size;
+    while (count) {
+        uint32_t ret = OF_read(volume->handle, buf, count);
+        if (ret == -1 || ret == 0)
+            return DISK_FAILURE;
+        count -= ret;
+        buf = &buf[ret];
+        return DISK_SUCCESS;
+    }
+}
+
+void disk_create_index(void) {
+    size_t len = OF_getproplen(chosen, "bootpath");
+    char bootpath[len];
+    OF_getprop(chosen, "bootpath", bootpath, &len);
+    print("%s\n", bootpath);
+//    phandle_t handle = OF_finddevice(bootpath);
+
+    ihandle_t handle = OF_open(bootpath);
+
+//    len = OF_getproplen(bootdev, "device_type");
+//    char device_type[len];
+//    OF_getprop(bootdev, "device_type", device_type, &len);
+//    print("%s\n", device_type);
+
+    struct volume *block = ext_mem_alloc(sizeof(struct volume));
+
+    block->handle = handle;
+    block->partition = 0;
+    block->first_sect = 0;
+    block->max_partition = -1;
+
+    block->sector_size = 2048; // TODO
+    block->sect_count = (uint64_t)-1;
+    block->is_optical = false;
+    block->index = 1;
+    block->fastest_xfer_size = DEFAULT_FASTEST_XFER_SIZE;
+
+    if (gpt_get_guid(&block->guid, block)) {
+        block->guid_valid = true;
+    }
+
+    volume_index = pmm_realloc(
+        volume_index,
+        volume_index_i * sizeof(void *),
+        (volume_index_i + 1) * sizeof(void *)
+    );
+    volume_index[volume_index_i++] = block;
+
+    for (int part = 0; ; part++) {
+        struct volume *p = ext_mem_alloc(sizeof(struct volume));
+        int ret = part_get(p, block, part);
+
+        if (ret == END_OF_TABLE || ret == INVALID_TABLE) {
+            pmm_free(p, sizeof(struct volume));
+            break;
+        }
+        if (ret == NO_PARTITION) {
+            pmm_free(p, sizeof(struct volume));
+            continue;
+        }
+
+        volume_index = pmm_realloc(
+            volume_index,
+            volume_index_i * sizeof(void *),
+            (volume_index_i + 1) * sizeof(void *)
+        );
+        volume_index[volume_index_i++] = p;
+
+        block->max_partition++;
+    }
+
+    print("volume_index_i %X\n", (uint64_t)volume_index_i);
+
+}
+
 #endif

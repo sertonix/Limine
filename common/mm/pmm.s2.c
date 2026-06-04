@@ -13,7 +13,7 @@
 
 #define PAGE_SIZE   4096
 
-#if defined (BIOS)
+#if defined (BIOS) || defined (IEEE1275)
 extern symbol bss_end;
 #endif
 
@@ -53,12 +53,14 @@ struct memmap_entry memmap[memmap_max_entries];
 size_t memmap_entries = 0;
 #endif
 
-#if defined (UEFI)
+#if defined (UEFI) || defined (IEEE1275)
 static size_t memmap_max_entries;
 
 struct memmap_entry *memmap;
 size_t memmap_entries = 0;
+#endif
 
+#if defined (UEFI)
 struct memmap_entry *untouched_memmap;
 size_t untouched_memmap_entries = 0;
 #endif
@@ -556,6 +558,113 @@ void pmm_release_uefi_mem(void) {
 }
 #endif
 
+#if defined (IEEE1275)
+uint64_t consume_cells_as_integer(const unsigned char **buf, uint32_t cells) {
+    uint64_t ret = 0;
+
+    for (size_t i = 0; i < (sizeof(uint32_t) * cells); ++i, ret <<= 8)
+        ret += (uint64_t)buf[0][i];
+
+    *buf = &buf[0][sizeof(uint32_t) * cells];
+    return ret;
+}
+
+void init_memmap(void) {
+    size_t proplen;
+    uint32_t address_cells, size_cells;
+
+    memmap_max_entries = 1024; // TODO
+
+    phandle_t root = OF_finddevice("/");
+    proplen = sizeof(address_cells);
+    OF_getprop(root, "#address-cells", &address_cells, &proplen);
+    proplen = sizeof(size_cells);
+    OF_getprop(root, "#size-cells", &size_cells, &proplen);
+    print("%X %X\n", (uint64_t)address_cells, (uint64_t)size_cells);
+
+    ihandle_t memory_inst;
+    proplen = sizeof(memory_inst);
+    OF_getprop(chosen, "memory", &memory_inst, &proplen);
+    phandle_t memory = OF_instantce_to_package(memory_inst);
+
+    proplen = OF_getproplen(memory, "available");
+
+    unsigned char buf_[proplen];
+    unsigned char *buf = buf_;
+    OF_getprop(memory, "available", buf, &proplen);
+    proplen /= sizeof(uint32_t) * (address_cells + size_cells);
+    for (size_t i = 0; i < proplen; ++i) {
+        uint64_t address = consume_cells_as_integer(&buf, address_cells);
+        uint64_t size = consume_cells_as_integer(&buf, size_cells);
+        print("%X %X\n", address, size);
+
+        memmap[memmap_entries].base = address;
+        memmap[memmap_entries].length = size;
+        memmap[memmap_entries].type = MEMMAP_USABLE;
+
+        memmap_entries++;
+    }
+
+//    ihandle_t mmu_inst;
+//    proplen = sizeof(mmu_inst);
+//    OF_getprop(chosen, "mmu", &mmu_inst, &proplen);
+//    phandle_t mmu = OF_instantce_to_package(mmu_inst);
+//
+////    char propbuf[32] = "";
+//    propbuf[0] = '\0';
+//    while (OF_nextprop(mmu, propbuf, propbuf) == 1)
+//        print("mmu prop: %s\n", propbuf);
+
+//    proplen = OF_getproplen(mmu, "translations");
+//    print("%X\n", (uint64_t)proplen);
+
+//    char buf[proplen];
+//    OF_getprop(mmu, "translations", buf, &proplen);
+//    for (size_t i = 0; i < proplen; ++i) {
+//        print("%X ", (uint64_t)buf[i]);
+//    }
+
+
+
+
+//    for (size_t i = 0; i < e820_entries; i++) {
+//        if (memmap_entries == memmap_max_entries) {
+//            panic(false, "Memory map exhausted.");
+//        }
+//
+//        memmap[memmap_entries] = e820_map[i];
+//
+//        uint64_t top = CHECKED_ADD(memmap[memmap_entries].base, memmap[memmap_entries].length, continue);
+//
+//        if (memmap[memmap_entries].type == MEMMAP_USABLE) {
+//            if (memmap[memmap_entries].base >= EBDA && memmap[memmap_entries].base < 0x100000) {
+//                if (top <= 0x100000)
+//                    continue;
+//
+//                memmap[memmap_entries].length -= 0x100000 - memmap[memmap_entries].base;
+//                memmap[memmap_entries].base = 0x100000;
+//            }
+//
+//            if (top > EBDA && top <= 0x100000) {
+//                memmap[memmap_entries].length -= top - EBDA;
+//            }
+//        }
+//
+//        memmap_entries++;
+//    }
+
+    pmm_sanitise_entries(memmap, &memmap_entries, false);
+
+    // Allocate bootloader itself
+//    memmap_alloc_range(4096,
+//        ALIGN_UP((uintptr_t)bss_end, 4096, panic(false, "Alignment overflow")) - 4096, MEMMAP_BOOTLOADER_RECLAIMABLE, 0, true, false, false);
+//
+//    pmm_sanitise_entries(memmap, &memmap_entries, false);
+
+    allocations_disallowed = false;
+}
+#endif
+
 #if defined (BIOS)
 struct memmap_entry *get_raw_memmap(size_t *entry_count) {
     *entry_count = e820_entries;
@@ -635,7 +744,7 @@ void *ext_mem_alloc_type_aligned(uint64_t count, uint32_t type, size_t alignment
 
 // Allocate memory top down.
 void *ext_mem_alloc_type_aligned_mode(uint64_t count, uint32_t type, size_t alignment, bool allow_high_allocs) {
-#if !defined (__x86_64__) && !defined (__i386__)
+#if !defined (__x86_64__) && !defined (__i386__) && !defined (__powerpc__)
     (void)allow_high_allocs;
 #endif
 
@@ -646,7 +755,13 @@ void *ext_mem_alloc_type_aligned_mode(uint64_t count, uint32_t type, size_t alig
     if (allocations_disallowed)
         panic(false, "Memory allocations disallowed");
 
-#if defined(__x86_64__) || defined(__i386__)
+    void *base = OF_claim(0, count, alignment);
+    if (base == -1)
+        panic(false, "Memory allocation failed");
+    memset(base, 0, count);
+    return base;
+
+#if defined(__x86_64__) || defined(__i386__) || defined(__powerpc__)
     // Try below 4GiB first to avoid relying on firmware identity-mapping
     // memory above 4GiB (some buggy UEFI implementations don't).
     uint64_t limit = 0x100000000;
@@ -680,18 +795,24 @@ again:
 
         // We now reserve the range we need.
         uint64_t aligned_length = entry_top - alloc_base;
+        DEBUG("alloc 3");
+        print_memmap(memmap, memmap_entries);
         memmap_alloc_range(alloc_base, aligned_length, type, MEMMAP_USABLE, true, false, false);
+        DEBUG("alloc 4");
+
+        print("%X %X\n", alloc_base, count);
 
         void *ret;
 
-#if defined (__i386__)
+#if defined (__i386__) || defined(__powerpc__)
         if (!allow_high_allocs) {
 #endif
         ret = (void *)(size_t)alloc_base;
 
         // Zero out allocated space
         memset(ret, 0, count);
-#if defined (__i386__)
+        DEBUG("alloc 5");
+#if defined (__i386__) || defined(__powerpc__)
         } else {
             static uint64_t above64_ret;
             above64_ret = alloc_base;
@@ -700,11 +821,12 @@ again:
 #endif
 
         pmm_sanitise_entries(memmap, &memmap_entries, false);
+        DEBUG("alloc 6");
 
         return ret;
     }
 
-#if defined(__x86_64__) || defined(__i386__)
+#if defined(__x86_64__) || defined(__i386__) || defined(__powerpc__)
     if (allow_high_allocs && limit < UINT64_MAX) {
         limit = UINT64_MAX;
         goto again;
@@ -752,6 +874,23 @@ struct meminfo mmap_get_info(size_t mmap_count, struct memmap_entry *mmap) {
     return info;
 }
 
+static bool pmm_update_claim(uint64_t base, uint64_t length, uint32_t oldtype, uint32_t newtype) {
+#if defined(IEEE1275)
+    // TODO this assumes that memory was already in memmap!
+    // TODO base/length overflow
+    if (oldtype == MEMMAP_USABLE && newtype != MEMMAP_USABLE) {
+        return OF_claim((void*)base, length, 0) == 0;
+//            panic(false, "Claim failed");
+        // TODO OFW may claim (or release) memory after memmap was initialized. A failed claim might be a good time to recheck.
+        // TODO according to GRUB we need map in when real-mode? is false
+    } else if (oldtype != MEMMAP_USABLE && newtype == MEMMAP_USABLE) {
+        return OF_release((void*)base, length) == 0;
+//            panic(false, "Release failed");
+    }
+#endif
+    return 0;
+}
+
 static bool pmm_new_entry(struct memmap_entry *m, size_t *_count,
                           uint64_t base, uint64_t length, uint32_t type) {
     size_t count = *_count;
@@ -771,6 +910,9 @@ static bool pmm_new_entry(struct memmap_entry *m, size_t *_count,
             }
             count--;
             i--;
+
+            if (!pmm_update_claim(base, length, m[i].type, type))
+                return false;
             continue;
         }
 
@@ -779,6 +921,9 @@ static bool pmm_new_entry(struct memmap_entry *m, size_t *_count,
             // Entry gets bottom shaved off
             m[i].base += top - entry_base;
             m[i].length -= top - entry_base;
+
+            if (!pmm_update_claim(entry_base, top - entry_base, m[i].type, type))
+                return false;
             continue;
         }
 
@@ -786,6 +931,9 @@ static bool pmm_new_entry(struct memmap_entry *m, size_t *_count,
         if (base > entry_base && base < entry_top && top >= entry_top) {
             // Entry gets top shaved off
             m[i].length -= entry_top - base;
+
+            if (pmm_update_claim(base, entry_top - base, m[i].type, type))
+                return false;
             continue;
         }
 
@@ -803,6 +951,9 @@ static bool pmm_new_entry(struct memmap_entry *m, size_t *_count,
             new_entry->type = m[i].type;
             new_entry->base = top;
             new_entry->length = entry_top - top;
+
+            if (pmm_update_claim(base, entry_top - base, m[i].type, type))
+                return false;
 
             continue;
         }

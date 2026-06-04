@@ -467,3 +467,210 @@ fail:
 }
 
 #endif
+
+#if defined (IEEE1275)
+int (*openfirmware)(void *);
+phandle_t chosen;
+ihandle_t stdin, stdout;
+
+phandle_t OF_finddevice(const char *device) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        const char *device;
+        phandle_t package;
+    } args = {
+        "finddevice",
+        1,
+        1,
+        device,
+        0,
+    };
+    return openfirmware(&args) == -1 ? -1 : args.package;
+}
+
+int32_t OF_getproplen(phandle_t package, const char *prop) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        phandle_t package;
+        const char *prop;
+        int32_t len;
+    } args = {
+        "getproplen",
+        2,
+        1,
+        package,
+        prop,
+        0,
+    };
+    return openfirmware(&args) == -1 ? -1 : args.len;
+}
+
+int OF_getprop(phandle_t package, const char *prop, void *buf, size_t *buflen) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        phandle_t package;
+        const char *prop;
+        char *buf;
+        int32_t buflen;
+        int32_t size;
+    } args = {
+        "getprop",
+        4,
+        1,
+        package,
+        prop,
+        buf,
+        *buflen,
+        0,
+    };
+    if (openfirmware(&args) == -1 || args.size == -1)
+        return -1;
+    *buflen = args.size;
+    return 0;
+}
+
+int OF_nextprop(phandle_t package, const char *previous, void *buf) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        phandle_t package;
+        const char *previous;
+        void *buf;
+        int32_t flag;
+    } args = {
+        "nextprop",
+        3,
+        1,
+        package,
+        previous,
+        buf,
+        0,
+    };
+    return openfirmware(&args) == -1 ? -1 : args.flag;
+}
+
+int OF_write(ihandle_t handle, const char *buf, size_t *len) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        ihandle_t handle;
+        const char *addr;
+        int32_t len;
+        int32_t actual;
+    } args = {
+        "write",
+        3,
+        1,
+        handle,
+        buf,
+        *len,
+        0,
+    };
+    if (openfirmware(&args) == -1 || args.actual == -1)
+        return -1;
+    *len = args.actual;
+    return 0;
+}
+
+ihandle_t OF_open(const char *devspec) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        const char *devspec;
+        ihandle_t handle;
+    } args = {
+        "open",
+        1,
+        1,
+        devspec,
+        0,
+    };
+    return openfirmware(&args) == -1 ? 0 : args.handle;
+}
+
+phandle_t OF_instantce_to_package(ihandle_t handle) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        ihandle_t handle;
+        phandle_t out;
+    } args = {
+        "instance-to-package",
+        1,
+        1,
+        handle,
+        0,
+    };
+    return openfirmware(&args) == -1 ? 0 : args.out;
+}
+
+void *OF_claim(void *virt, size_t size, uint32_t align) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        void *virt;
+        uint32_t size;
+        uint32_t align;
+        void *baseaddr;
+    } args = {
+        "claim",
+        3,
+        1,
+        virt,
+        size,
+        align,
+        0,
+    };
+    return openfirmware(&args) == -1 ? (void *)-1 : args.baseaddr;
+}
+
+int OF_release(void *virt, size_t size) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        void *virt;
+        uint32_t size;
+    } args = {
+        "release",
+        1,
+        0,
+        virt,
+        size,
+    };
+    return openfirmware(&args);
+}
+
+uint32_t OF_read(ihandle_t ihandle, void *addr, size_t len) {
+    struct {
+        const char *name;
+        uint32_t nargs;
+        uint32_t nreturns;
+        ihandle_t ihandle;
+        void *addr;
+        uint32_t len;
+        uint32_t actual;
+    } args = {
+        "read",
+        3,
+        1,
+        ihandle,
+        addr,
+        len,
+        0,
+    };
+    return openfirmware(&args) == -1 ? -1 : args.actual;
+}
+
+#endif

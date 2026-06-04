@@ -63,6 +63,8 @@ void pmm_randomise_memory(void) {
         }
 #endif
 
+        // TODO OFW would require claim+release which may prevent this from having the intended effeckt
+
         uint8_t *ptr = (void *)(uintptr_t)memmap[i].base;
         size_t len = memmap[i].length;
 

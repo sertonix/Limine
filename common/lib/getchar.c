@@ -204,10 +204,6 @@ again:
 
     return 0;
 }
-
-int pit_sleep_and_quit_on_keypress(int seconds) {
-    return pit_sleep_ms_and_quit_on_keypress((uint64_t)seconds * 1000);
-}
 #endif
 
 #if defined (UEFI)
@@ -381,3 +377,13 @@ int pit_sleep_and_quit_on_keypress(int seconds) {
     return pit_sleep_ms_and_quit_on_keypress((uint64_t)seconds * 1000);
 }
 #endif
+
+#if defined (IEEE1275)
+int pit_sleep_ms_and_quit_on_keypress(uint64_t milliseconds) {
+    // TODO
+}
+#endif
+
+int pit_sleep_and_quit_on_keypress(int seconds) {
+    return pit_sleep_ms_and_quit_on_keypress((uint64_t)seconds * 1000);
+}

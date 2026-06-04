@@ -39,6 +39,8 @@
 #define DF_1_PIE    0x08000000
 
 #define ABI_SYSV     0x00
+#define ARCH_PPC     0x14
+#define ARCH_PPC64   0x15
 #define ARCH_X86_64  0x3e
 #define ARCH_X86_32  0x03
 #define ARCH_AARCH64 0xb7
@@ -54,20 +56,24 @@
 #define R_AARCH64_NONE     0x00000000
 #define R_RISCV_NONE       0x00000000
 #define R_LARCH_NONE       0x00000000
+#define R_PPC_NONE         0x00000000
 #define R_X86_64_RELATIVE  0x00000008
 #define R_AARCH64_RELATIVE 0x00000403
 #define R_RISCV_RELATIVE   0x00000003
 #define R_LARCH_RELATIVE   0x00000003
+#define R_PPC_RELATIVE     0x00000016
 #define R_X86_64_GLOB_DAT  0x00000006
 #define R_AARCH64_GLOB_DAT 0x00000401
 #define R_X86_64_JUMP_SLOT 0x00000007
 #define R_AARCH64_JUMP_SLOT 0x00000402
 #define R_RISCV_JUMP_SLOT  0x00000005
 #define R_LARCH_JUMP_SLOT  0x00000005
+#define R_PPC_JMP_SLOT     0x00000015
 #define R_X86_64_64        0x00000001
 #define R_RISCV_64         0x00000002
 #define R_LARCH_64         0x00000002
 #define R_AARCH64_ABS64    0x00000101
+#define R_PPC64_ADDR64     0x00000026
 
 #define R_INTERNAL_RELR    0xfffffff0
 
@@ -154,7 +160,7 @@ static bool elf64_validate(struct elf64_hdr *hdr) {
         panic(true, "elf: Not a valid ELF file.");
     }
 
-    if (hdr->ident[EI_DATA] != BITS_LE) {
+    if (hdr->ident[EI_DATA] != BITS_LE) { /* FIXME */
         panic(true, "elf: Not a Little-endian ELF file.");
     }
 
@@ -173,6 +179,10 @@ static bool elf64_validate(struct elf64_hdr *hdr) {
 #elif defined (__loongarch64)
     if (hdr->machine != ARCH_LOONGARCH && hdr->ident[EI_CLASS] == ELFCLASS64) {
         panic(true, "elf: Not a loongarch64 ELF file.");
+    }
+#elif defined (__powerpc__)
+    if (hdr->machine != ARCH_PPC && hdr->machine != ARCH_PPC64) {
+        panic(true, "elf: Not a ppc/ppc64 ELF file.");
     }
 #else
 #error Unknown architecture
@@ -195,6 +205,7 @@ int elf_bits(uint8_t *elf, size_t file_size) {
     switch (hdr->machine) {
         case ARCH_X86_64:
         case ARCH_AARCH64:
+        case ARCH_PPC64:
             return 64;
         case ARCH_RISCV:
         case ARCH_LOONGARCH:
@@ -202,6 +213,7 @@ int elf_bits(uint8_t *elf, size_t file_size) {
             if (hdr->ident[EI_CLASS] == ELFCLASS32) return 32;
             return -1;
         case ARCH_X86_32:
+        case ARCH_PPC:
             return 32;
         default:
             return -1;
@@ -538,6 +550,8 @@ end_of_pt_segment:
             case R_RISCV_NONE:
 #elif defined (__loongarch64)
             case R_LARCH_NONE:
+#elif defined (__powerpc__)
+            case R_PPC_NONE:
 #endif
             {
                 break;
@@ -550,6 +564,8 @@ end_of_pt_segment:
             case R_RISCV_RELATIVE:
 #elif defined (__loongarch64)
             case R_LARCH_RELATIVE:
+#elif defined (__powerpc__)
+            case R_PPC_RELATIVE:
 #endif
             {
                 *ptr = slide + relocation->r_addend;
@@ -570,6 +586,8 @@ end_of_pt_segment:
             case R_RISCV_JUMP_SLOT:
 #elif defined (__loongarch64)
             case R_LARCH_JUMP_SLOT:
+#elif defined (__powerpc__)
+            case R_PPC_JMP_SLOT:
 #endif
             {
                 if (symtab_offset == 0 || symtab_ent == 0) {
@@ -615,6 +633,8 @@ end_of_pt_segment:
             case R_RISCV_64:
 #elif defined (__loongarch64)
             case R_LARCH_64:
+#elif defined (__powerpc__)
+            case R_PPC64_ADDR64:
 #endif
             {
                 if (symtab_offset == 0 || symtab_ent == 0) {

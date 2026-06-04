@@ -192,7 +192,31 @@ opened:
 
     goto could_not_match;
 }
+#elif defined (IEEE1275)
+noreturn void entry(void *vpd, int res, int (*cb)(void *) /*, char *arg, int argl*/) {
+    openfirmware = cb;
+
+    chosen = OF_finddevice("/chosen");
+    size_t len = sizeof(stdout);
+    OF_getprop(chosen, "stdout", &stdout, &len);
+
+    term_fallback();
+
+    init_memmap();
+
+    DEBUG("mem -> disk");
+
+    disk_create_index();
+    boot_volume = volume_get_by_coord(false, 1, 1);
+
+    DEBUG("disk -> common");
+
+//    usec_at_bootloader_entry = usec_at_entry;
+    stage3_common();
+}
+
 #endif
+
 
 noreturn void stage3_common(void) {
 #if defined (__x86_64__) || defined (__i386__)
@@ -211,7 +235,11 @@ noreturn void stage3_common(void) {
 #endif
 #endif
 
-    term_notready();
+    DEBUG("1");
+
+//    term_notready();
+
+    DEBUG("-> menu");
 
 #if defined (UEFI)
     init_bli();

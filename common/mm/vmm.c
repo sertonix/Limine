@@ -502,6 +502,55 @@ void map_page(pagemap_t pagemap, uint64_t virt_addr, uint64_t phys_addr, uint64_
     pml1[pml1_entry] = pte_new(phys_addr, real_flags);
 }
 
+#elif defined (__powerpc__)
+
+// TODO real value
+
+#define INVALID_PAGE    0
+
+#define PT_FLAG_VALID   ((uint64_t)1 << 0)
+#define PT_FLAG_DIRTY   ((uint64_t)1 << 1)
+#define PT_FLAG_MAT_CC  ((uint64_t)1 << 4)
+#define PT_FLAG_MAT_WUC ((uint64_t)1 << 5)
+#define PT_FLAG_GLOBAL  ((uint64_t)1 << 6)
+#define PT_FLAG_HUGE    ((uint64_t)1 << 6)
+#define PT_FLAG_WRITE   ((uint64_t)1 << 8)
+#define PT_FLAG_HGLOBAL ((uint64_t)1 << 12)
+#define PT_FLAG_NX      ((uint64_t)1 << 62)
+#define PT_PADDR_MASK   ((uint64_t)0x0000FFFFFFFFF000)
+
+#define PT_TABLE_FLAGS      0
+#define PT_IS_TABLE(x)      ((level_idx > 0) && (((x) & PT_FLAG_VALID) == 0) && ((x) != INVALID_PAGE))
+#define PT_IS_LARGE(x)      (((x) & (PT_FLAG_HGLOBAL | PT_FLAG_HUGE)) == (PT_FLAG_HGLOBAL | PT_FLAG_HUGE))
+#define PT_TO_VMM_FLAGS(x)  (pt_to_vmm_flags_internal(x))
+
+#define pte_new(addr, flags)    (pt_entry_t)((addr) | (flags))
+#define pte_addr(pte)           (((pte) & PT_PADDR_MASK) << 2)
+
+static uint64_t pt_to_vmm_flags_internal(pt_entry_t entry) {
+    uint64_t flags = 0;
+
+    if (entry & PT_FLAG_WRITE)
+        flags |= VMM_FLAG_WRITE;
+    if (entry & PT_FLAG_NX)
+        flags |= VMM_FLAG_NOEXEC;
+    if (entry & PT_FLAG_MAT_WUC)
+        flags |= VMM_FLAG_FB;
+
+    return flags;
+}
+
+pagemap_t new_pagemap(int paging_mode) {
+    (void)paging_mode;
+    pagemap_t pagemap;
+    pagemap.pgd[0] = ext_mem_alloc(PT_SIZE);
+    pagemap.pgd[1] = ext_mem_alloc(PT_SIZE);
+    return pagemap;
+}
+
+void map_page(pagemap_t pagemap, uint64_t virt_addr, uint64_t phys_addr, uint64_t flags, enum page_size pg_size) {
+}
+
 #else
 #error Unknown architecture
 #endif

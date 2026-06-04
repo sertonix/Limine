@@ -73,3 +73,9 @@ uint64_t time(void) {
                           time.Day, time.Month, time.Year);
 }
 #endif
+
+#if defined (IEEE1275)
+uint64_t time(void) {
+    return 0; // TODO
+}
+#endif

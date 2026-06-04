@@ -29,6 +29,8 @@ struct volume {
     uint8_t unique_sector_b2b[BLAKE2B_OUT_BYTES];
 #elif defined (BIOS)
     int drive;
+#elif defined (IEEE1275)
+    uint32_t handle;
 #endif
 
     size_t fastest_xfer_size;

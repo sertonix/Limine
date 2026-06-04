@@ -32,16 +32,18 @@ struct meminfo mmap_get_info(size_t mmap_count, struct memmap_entry *mmap);
 
 #if defined (BIOS)
 extern struct memmap_entry memmap[];
-extern size_t memmap_entries;
+#endif
+
+#if defined (UEFI) || defined(IEEE1275)
+extern struct memmap_entry *memmap;
 #endif
 
 #if defined (UEFI)
-extern struct memmap_entry *memmap;
-extern size_t memmap_entries;
-
 extern struct memmap_entry *untouched_memmap;
 extern size_t untouched_memmap_entries;
 #endif
+
+extern size_t memmap_entries;
 
 extern bool allocations_disallowed;
 

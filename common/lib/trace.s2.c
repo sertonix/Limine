@@ -17,16 +17,12 @@ extern symbol __slide;
 extern symbol full_map;
 
 static char *trace_address(size_t *off, size_t addr) {
-    char *limine_map;
+    char *limine_map = full_map;
 
 #if defined (BIOS)
     if (!stage3_loaded)
         limine_map = stage2_map;
-    else
-        limine_map = full_map;
 #elif defined (UEFI)
-    limine_map = full_map;
-
     addr -= (size_t)__slide;
 #endif
 
@@ -58,13 +54,18 @@ void print_stacktrace(size_t *base_ptr) {
             "mv %0, fp;  addi %0, %0, -16"
 #elif defined (__loongarch64)
             "move %0, $fp;  addi.d %0, %0, -16"
+#elif defined (__powerpc__)
+            "lwz %0, 0(%%r1)"
 #endif
             : "=r"(base_ptr)
-            :: "memory"
+            :: "memory" //, "lr"
         );
     }
+    // TODO fix on powerpc
     print("Stacktrace:\n");
+//    size_t *base_ptr2 = base_ptr;
     for (;;) {
+//        print("  base %p old %p ret %p\n", base_ptr, base_ptr[0], base_ptr[1]);
         size_t old_bp = base_ptr[0];
         size_t ret_addr = base_ptr[1];
         if (!ret_addr)
@@ -83,5 +84,7 @@ void print_stacktrace(size_t *base_ptr) {
         base_ptr = (void*)old_bp;
 #endif
     }
-    print("End of trace. ");
+//    for (;;base_ptr2 += 1)
+//        print("%p\n", *base_ptr2);
+    print("End of trace.\n");
 }

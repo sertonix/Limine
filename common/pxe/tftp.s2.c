@@ -266,4 +266,11 @@ struct file_handle *tftp_open(struct volume *part, const char *server_addr, cons
     return handle;
 }
 
+#elif defined (IEEE1275)
+
+// TODO
+struct file_handle *tftp_open(struct volume *part, const char *server_addr, const char *name) {
+    return NULL;
+}
+
 #endif

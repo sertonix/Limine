@@ -341,6 +341,7 @@ extern symbol limine_spinup_32;
 
 #elif defined (__riscv)
 #elif defined (__loongarch64)
+#elif defined (__powerpc__)
 #else
 #error Unknown architecture
 #endif
@@ -763,6 +764,8 @@ noreturn void limine_load(char *config, char *cmdline) {
     if (hhdm_span_top >= (uint64_t)1 << (paging_mode_va_bits(min_supported_paging_mode) - 2)) {
         goto hhdm_fail;
     }
+#elif defined (__powerpc__)
+    // TODO
 #else
 #error Unknown architecture
 #endif
@@ -807,6 +810,9 @@ hhdm_fail:
         if (strcasecmp(user_max_paging_mode_s, "4level") == 0) {
             user_max_paging_mode = PAGING_MODE_LOONGARCH64_4LVL;
         }
+#elif defined (__powerpc__)
+        // TODO
+        if (0) {}
 #endif
         else {
             panic(true, "limine: Invalid MAX_PAGING_MODE: `%s`", user_max_paging_mode_s);
@@ -846,6 +852,9 @@ hhdm_fail:
         if (strcasecmp(user_min_paging_mode_s, "4level") == 0) {
             user_min_paging_mode = PAGING_MODE_LOONGARCH64_4LVL;
         }
+#elif defined (__powerpc__)
+        // TODO
+        if (0) {}
 #endif
         else {
             panic(true, "limine: Invalid MIN_PAGING_MODE: `%s`", user_min_paging_mode_s);
@@ -1796,6 +1805,8 @@ FEAT_START
 #elif defined (__loongarch64)
     uint32_t bsp_phys_id;
     mp_info = init_smp(&cpu_count, &bsp_phys_id, pagemap, direct_map_offset);
+#elif defined (__powerpc__)
+    // TODO
 #else
 #error Unknown architecture
 #endif
@@ -1821,6 +1832,8 @@ FEAT_START
         if (mp_info[i].phys_id == bsp_phys_id) {
             continue;
         }
+#elif defined (__powerpc__)
+       // TODO
 #else
 #error Unknown architecture
 #endif
@@ -1842,6 +1855,8 @@ FEAT_START
     mp_response->bsp_hartid = bsp_hartid;
 #elif defined (__loongarch64)
     mp_response->bsp_phys_id = bsp_phys_id;
+#elif defined (__powerpc__)
+    // TODO
 #else
 #error Unknown architecture
 #endif
@@ -2014,6 +2029,8 @@ FEAT_END
 
     loongarch_spinup(entry_point, reported_stack, (uint64_t)pagemap.pgd[0], (uint64_t)pagemap.pgd[1],
                      direct_map_offset);
+#elif defined (__powerpc__)
+    // TODO
 #else
 #error Unknown architecture
 #endif

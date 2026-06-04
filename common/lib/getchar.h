@@ -15,7 +15,7 @@
 #define GETCHAR_F10          (-19)
 #define GETCHAR_ESCAPE       (-20)
 
-#if defined (BIOS)
+#if defined (BIOS) || defined (IEEE1275)
 #   define GETCHAR_RCTRL 0x4
 #   define GETCHAR_LCTRL GETCHAR_RCTRL
 #elif defined (UEFI)

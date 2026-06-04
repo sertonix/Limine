@@ -19,6 +19,8 @@ noreturn void panic(bool allow_menu, const char *fmt, ...) {
 
     va_start(args, fmt);
 
+//    DEBUG("panic");
+
 #if defined (UEFI)
     // Don't return to the menu under measured boot: a partial boot may
     // have already dirtied the TPM PCRs.
@@ -79,10 +81,10 @@ noreturn void panic(bool allow_menu, const char *fmt, ...) {
 */
     } else {
 #if defined (BIOS)
-        print("Press CTRL+ALT+DEL to reboot.");
+        print("Press CTRL+ALT+DEL to reboot.\n");
         rm_hcf();
-#elif defined (UEFI)
-        print("System halted.");
+#elif defined (UEFI) || defined (IEEE1275)
+        print("System halted.\n");
         for (;;) {
 #if defined (__x86_64__) || defined (__i386__)
             asm ("hlt");
@@ -90,6 +92,8 @@ noreturn void panic(bool allow_menu, const char *fmt, ...) {
             asm ("wfi");
 #elif defined (__loongarch64)
             asm ("idle 0");
+#elif defined (__powerpc__)
+            asm ("nop");
 #else
 #error Unknown architecture
 #endif

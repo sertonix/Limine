@@ -376,4 +376,10 @@ noreturn void chainload(char *config, char *cmdline) {
     __builtin_unreachable();
 }
 
+#elif defined (IEEE1275)
+
+noreturn void chainload(char *config, char *cmdline) {
+    // TODO
+}
+
 #endif

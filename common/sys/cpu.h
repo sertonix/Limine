@@ -516,6 +516,26 @@ static inline uint64_t tsc_freq_arch(void) {
     return (uint64_t)cc_freq * cc_mul / cc_div;
 }
 
+#elif defined (__powerpc__)
+
+
+static inline uint64_t rdtsc(void) {
+    uint32_t tbhi, tblo, tbhi2;
+
+    do {
+        asm volatile ("mfspr %0, 268" : "=r" (tbhi));
+        asm volatile ("mfspr %0, 269" : "=r" (tblo));
+        asm volatile ("mfspr %0, 268" : "=r" (tbhi2));
+    } while (tbhi != tbhi2);
+
+    return ((uint64_t)tbhi << 32) | tblo;
+}
+
+static inline uint64_t tsc_freq_arch(void) {
+    // FIXME https://github.com/torvalds/linux/blob/ba3e43a9e601636f5edb54e259a74f96ca3b8fd8/arch/powerpc/kernel/time.c#L725
+    return 125000000UL;
+}
+
 #else
 #error Unknown architecture
 #endif
@@ -554,6 +574,8 @@ static inline const char *current_arch(void) {
     return "riscv64";
 #elif defined (__loongarch64)
     return "loongarch64";
+#elif defined (__powerpc__)
+    return "ppc"; /* TODO destinguish ppc64 */
 #else
 #error "Unspecified architecture"
 #endif

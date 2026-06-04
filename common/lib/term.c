@@ -20,6 +20,8 @@ size_t terms_i = 0;
 
 int term_backend = _NOT_READY;
 
+#include <lib/trace.h>
+
 void term_notready(void) {
 #if defined (__i386__) || defined (__x86_64__)
 #if defined (__x86_64__) && defined (UEFI)
@@ -29,18 +31,27 @@ void term_notready(void) {
 #endif
 #endif
 
+    print("a %X %p\n", (uint64_t)term_backend, terms);
+    print_stacktrace(NULL);
+
     for (size_t i = 0; i < terms_i; i++) {
         struct flanterm_context *term = terms[i];
 
         term->deinit(term, pmm_free_size_t);
     }
 
-    pmm_free(terms, terms_i * sizeof(void *));
+    DEBUG("pre-free");
+
+    if (term_backend != FALLBACK && term_backend != _NOT_READY)
+        pmm_free(terms, terms_i * sizeof(void *));
+
+    DEBUG("post-free");
 
     terms_i = 0;
     terms = NULL;
 
     term_backend = _NOT_READY;
+
 }
 
 // --- fallback ---
@@ -228,6 +239,34 @@ static void fallback_swap_palette(struct flanterm_context *ctx) {
     gST->ConOut->SetAttribute(gST->ConOut, EFI_TEXT_ATTR(conout_current_fg, conout_current_bg));
 }
 
+#elif defined(IEEE1275)
+
+static void fallback_raw_putchar(struct flanterm_context *ctx, uint8_t c) {
+    (void)ctx;
+    size_t n = 1;
+    OF_write(stdout, &c, &n);
+}
+
+static void fallback_clear(struct flanterm_context *ctx, bool move) {
+    // FIXME
+}
+
+static void fallback_set_cursor_pos(struct flanterm_context *ctx, size_t x, size_t y) {
+    if (y == 1) fallback_raw_putchar(ctx, '\n');
+    if (x == 0) fallback_raw_putchar(ctx, '\r');
+    // FIXME
+}
+
+static void fallback_get_cursor_pos(struct flanterm_context *ctx, size_t *x, size_t *y) {
+    *x = 1;
+    *y = 0;
+    // FIXME
+}
+
+static void fallback_scroll(struct flanterm_context *ctx) {
+    // FIXME
+}
+
 #endif
 
 static bool dummy_handle(void) {
@@ -239,12 +278,28 @@ void term_fallback(void) {
     int prev_backend = term_backend;
 #endif
 
+    if (term_backend == FALLBACK)
+        return;
+
     term_notready();
 
-    terms = ext_mem_alloc(sizeof(void *));
+    DEBUG("f 1");
+//    return;
+
+    // TODO upstream, allows reporting of allocation failure
+//    terms = ext_mem_alloc(sizeof(void *));
+    static struct flanterm_context *terms_;
+    terms = &terms_;
     terms_i = 1;
 
-    terms[0] = ext_mem_alloc(sizeof(struct flanterm_context));
+    DEBUG("f 2");
+
+//    terms[0] = ext_mem_alloc(sizeof(struct flanterm_context));
+    static struct flanterm_context term_;
+//    memset(&term_, '\0', sizeof(term_));
+    terms[0] = &term_;
+
+    DEBUG("f 3");
 
     struct flanterm_context *term = terms[0];
 
@@ -284,7 +339,11 @@ void term_fallback(void) {
         term->cols = 80;
         term->rows = 24;
         term_backend = FALLBACK;
+    DEBUG("f 4");
         flanterm_context_reinit(term);
+
+    DEBUG("f 5\n");
+
 #if defined (UEFI)
 
         cursor_x = 0;
@@ -328,8 +387,6 @@ void term_fallback(void) {
     return;
 
 fail:
-    pmm_free(terms[0], sizeof(struct flanterm_context));
-    pmm_free(terms, sizeof(void *));
     terms_i = 0;
     terms = NULL;
 #endif

@@ -5,6 +5,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdnoreturn.h>
+
+#if defined (IEEE1275)
+typedef uint32_t phandle_t;
+#endif
+
 #include <fs/file.h>
 #include <lib/part.h>
 #include <lib/libc.h>
@@ -36,6 +41,30 @@ extern struct volume *boot_volume;
 
 #if defined (BIOS)
 extern bool stage3_loaded;
+#endif
+
+#if defined (IEEE1275)
+extern int (*openfirmware)(void *);
+typedef uint32_t ihandle_t;
+extern phandle_t chosen;
+extern ihandle_t stdin, stdout;
+
+phandle_t OF_finddevice(const char *device);
+int32_t OF_getproplen(phandle_t package, const char *prop);
+int OF_getprop(phandle_t package, const char *prop, void *buf, size_t *buflen);
+int OF_write(ihandle_t handle, const char *buf, size_t *len);
+ihandle_t OF_open(const char *devspec);
+uint32_t OF_read(ihandle_t ihandle, void *addr, size_t len);
+
+void *OF_claim(void *virt, size_t size, uint32_t align);
+int OF_release(void *virt, size_t size);
+
+int OF_nextprop(phandle_t package, const char *previous, void *buf);
+
+phandle_t OF_instantce_to_package(ihandle_t handle);
+
+#define DEBUG(s) do { size_t debug_len = sizeof(s)+1; OF_write(stdout, s "\n\r", &debug_len); } while(0)
+
 #endif
 
 extern bool quiet, serial, editor_enabled, help_hidden, hash_mismatch_panic, secure_boot_active, measured_boot;
@@ -135,6 +164,7 @@ RISCV_EFI_BOOT_PROTOCOL *get_riscv_boot_protocol(void);
 #elif defined (__loongarch64)
 noreturn void loongarch_spinup(uint64_t entry, uint64_t sp, uint64_t pgdl,
                                uint64_t pgdh, uint64_t direct_map_offset);
+#elif defined (__powerpc__)
 #else
 #error Unknown architecture
 #endif
@@ -156,6 +186,8 @@ static inline const char *current_firmware(void) {
     return "UEFI";
 #elif defined (BIOS)
     return "BIOS";
+#elif defined (IEEE1275)
+    return "OFW";
 #else
 #error "Unspecified firmware type"
 #endif

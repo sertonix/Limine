@@ -1,0 +1,22 @@
+
+implementations:
+	https://gitlab.com/slof/slof/-/blob/master/make.rules
+	https://github.com/yaboot/yaboot
+	https://github.com/sertonix/aruiz-ieee1275-ppc-basic-c
+	https://gitlab.freedesktop.org/gnu-grub/grub/-/blob/master/grub-core/video/ieee1275.c
+	https://github.com/freebsd/freebsd-src/blob/main/stand/powerpc/ofw/
+	https://github.com/freebsd/freebsd-src/blob/main/stand/libofw/
+	https://lists.gnu.org/archive/html/grub-devel/2025-10/msg00143.html
+	https://github.com/apple-oss-distributions/BootX/blob/main/bootx.tproj/sl.subproj/main.c#L126
+
+Specifications:
+	https://www.openfirmware.org/1275/home.html
+	https://www.djc.id.au/2008/IEEE1275.1-1994-sparc.pdf
+	https://ieeexplore.ieee.org/abstract/document/467437
+	https://ieeexplore.ieee.org/document/763383
+	https://www.devicetree.org/open-firmware/bindings/ppc/release/ppc-2_1.html
+	https://www.openfirmware.org/1275/bindings/ppc/release/ppc-2_1.html
+
+https://mariokartwii.com/ppc/ch5.html
+https://wiki.osdev.org/PowerPC_Bare_Bones
+https://zenith.nsmbu.net/wiki/Custom_Code/PowerPC_Assembly_Cheatsheet

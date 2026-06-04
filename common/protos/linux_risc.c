@@ -544,3 +544,30 @@ noreturn void linux_load(char *config, char *cmdline) {
 }
 
 #endif
+
+#if defined(__powerpc__)
+
+#include <stdint.h>
+#include <stddef.h>
+#include <stdnoreturn.h>
+#include <protos/linux.h>
+#include <fs/file.h>
+#include <lib/libc.h>
+#include <lib/misc.h>
+#include <lib/term.h>
+#include <lib/config.h>
+#include <lib/print.h>
+#include <lib/uri.h>
+#include <lib/tpm.h>
+#include <mm/pmm.h>
+#include <sys/idt.h>
+#include <lib/fb.h>
+#include <lib/acpi.h>
+#include <lib/fdt.h>
+#include <libfdt.h>
+
+
+noreturn void linux_load(char *config, char *cmdline) {
+    // TODO
+}
+#endif

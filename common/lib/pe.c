@@ -203,6 +203,8 @@ static void pe64_validate(uint8_t *image, size_t file_size) {
     if (nt_hdrs->FileHeader.Machine != IMAGE_FILE_MACHINE_LOONGARCH64) {
         panic(true, "pe: Not a loongarch64 PE file");
     }
+#elif defined (__powerpc__)
+    panic(true, "pe: TODO Not a powerpc PE file");
 #else
 #error Unknown architecture
 #endif

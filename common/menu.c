@@ -771,6 +771,8 @@ static inline bool should_skip_entry(struct menu_entry *entry) {
          || strcmp(cur_entry_protocol, "uefi") == 0
          || strcmp(cur_entry_protocol, "efi_chainload") == 0
          || strcmp(cur_entry_protocol, "efi_boot_entry") == 0) {
+#elif defined (IEEE1275)
+        if (strcmp(cur_entry_protocol, "ieee1275") == 0) {
 #endif
             return true;
         }
@@ -1160,6 +1162,8 @@ static void menu_init_term(void) {
     char *graphics = config_get_value(NULL, 0, "GRAPHICS");
 #elif defined (UEFI)
     char *graphics = "yes";
+#elif defined (IEEE1275)
+    char *graphics = "no"; // FIXME
 #endif
 
     if (graphics == NULL || strcmp(graphics, "no") != 0) {
@@ -1296,6 +1300,8 @@ not_found:;
 #endif
 
 noreturn void _menu(bool first_run) {
+    DEBUG("menu 1");
+
     size_t data_size = (uintptr_t)data_end - (uintptr_t)data_begin;
 #if defined (BIOS)
     size_t s2_data_size = (uintptr_t)s2_data_end - (uintptr_t)s2_data_begin;
@@ -1306,6 +1312,8 @@ noreturn void _menu(bool first_run) {
     uefi_shell_volume = boot_volume;
 #endif
 
+    DEBUG("menu 2");
+
     if (rewound_memmap != NULL) {
         memcpy(data_begin, rewound_data, data_size);
 #if defined (BIOS)
@@ -1315,14 +1323,17 @@ noreturn void _menu(bool first_run) {
         memcpy(memmap, rewound_memmap, rewound_memmap_entries * sizeof(struct memmap_entry));
         memmap_entries = rewound_memmap_entries;
     } else {
+        DEBUG("menu 2.1");
         rewound_data = ext_mem_alloc(data_size);
 #if defined (BIOS)
         rewound_s2_data = ext_mem_alloc(s2_data_size);
         rewound_bss = ext_mem_alloc(bss_size);
 #endif
+        DEBUG("menu 2.2");
         /* addition due to allocation potentially adding new memory map entries */
         rewound_memmap = ext_mem_alloc_counted(memmap_entries + 16, sizeof(struct memmap_entry));
         memcpy(rewound_memmap, memmap, memmap_entries * sizeof(struct memmap_entry));
+        DEBUG("menu 2.3");
         rewound_memmap_entries = memmap_entries;
         memcpy(rewound_data, data_begin, data_size);
 #if defined (BIOS)
@@ -1331,15 +1342,22 @@ noreturn void _menu(bool first_run) {
 #endif
     }
 
+    DEBUG("menu 3");
+
     term_fallback();
+
+    DEBUG("menu 4");
 
     if (bad_config == false) {
         if (!init_config_smbios()) {
+            DEBUG("menu 4.1");
+            print("%p\n", boot_volume);
 
 #if defined (UEFI)
             if (init_config_disk(boot_volume)) {
 #endif
             volume_iterate_parts(boot_volume,
+                DEBUG("menu 4.2");
                 if (!init_config_disk(_PART)) {
                     boot_volume = _PART;
                     break;
@@ -1350,6 +1368,8 @@ noreturn void _menu(bool first_run) {
 #endif
         }
     }
+
+    DEBUG("menu 5");
 
 #if defined (__riscv)
     init_riscv(NULL);
@@ -1477,7 +1497,7 @@ noreturn void _menu(bool first_run) {
                 menu_branding = strdup("Limine " LIMINE_VERSION " (x86-64, BIOS)");
             }
         }
-#elif defined (UEFI)
+#else
 #if defined (__i386__)
         {
             uint32_t eax, ebx, ecx, edx;
@@ -1497,8 +1517,14 @@ noreturn void _menu(bool first_run) {
             "aarch64"
 #elif defined (__loongarch64)
             "loongarch64"
+#elif defined (__powerpc__)
+            "powerpc"
 #endif
+#if defined (UEFI)
             ", UEFI)");
+#elif defined (IEEE1275)
+            ", OFW)");
+#endif
 #endif
 #endif
     }
@@ -2015,6 +2041,13 @@ timeout_aborted:
         }
     }
 }
+
+#if defined (IEEE1275)
+// TODO other systems use a bit of assembly in between
+noreturn void menu(bool first_run) {
+	_menu(first_run);
+}
+#endif
 
 noreturn void boot(char *config) {
 #if defined (__riscv)

@@ -192,6 +192,24 @@ ifeq ($(TARGET),uefi-loongarch64)
         -DUEFI
 endif
 
+ifeq ($(TARGET),ieee1275-ppc)
+    ifeq ($(CC_FOR_TARGET_IS_CLANG),1)
+        override CC_FOR_TARGET += \
+            -target powerpc-unknown-none-elf
+    endif
+    override CFLAGS_FOR_TARGET += \
+        -fPIE \
+        -fshort-wchar \
+        -m32 \
+        -mbig-endian \
+        -msoft-float \
+        -mcpu=powerpc
+#        -mcpu=power5
+    override CPPFLAGS_FOR_TARGET := \
+        $(CPPFLAGS_FOR_TARGET) \
+        -DIEEE1275
+endif
+
 override LDFLAGS_FOR_TARGET += \
     -nostdlib \
     -z max-page-size=0x1000 \
@@ -238,6 +256,12 @@ ifeq ($(TARGET),uefi-loongarch64)
         -m elf64loongarch \
         -pie \
         -z text
+endif
+
+ifeq ($(TARGET),uefi-loongarch64)
+    override LDFLAGS_FOR_TARGET += \
+        -m elf32ppc \
+        -static-pie
 endif
 
 ifeq ($(TARGET),bios)
@@ -298,6 +322,15 @@ ifeq ($(TARGET),uefi-loongarch64)
 
     override OBJ := $(addprefix $(call MKESCAPE,$(BUILDDIR))/, $(C_FILES:.c=.o) $(S_FILES:.S=.o) $(ASM64_FILES:.asm_loongarch64=.o) $(ASM64U_FILES:.asm_uefi_loongarch64=.o))
 endif
+ifeq ($(TARGET),ieee1275-ppc)
+    override C_FILES := $(shell cd .. && find common flanterm/src libfdt/src -type f -name '*.c' | LC_ALL=C sort)
+    override S_FILES := $(shell cd .. && find common -type f -name '*.S' | LC_ALL=C sort)
+
+    override ASMI_FILES := $(shell cd .. && find common -type f -name '*.asm_ieee1275_ppc' | LC_ALL=C sort)
+
+    override OBJ := $(addprefix $(call MKESCAPE,$(BUILDDIR))/, $(C_FILES:.c=.o) $(S_FILES:.S=.o) $(ASMI_FILES:.asm_ieee1275_ppc=.o))
+    override OBJ_S2 := $(filter %.s2.o,$(OBJ))
+endif
 
 override HEADER_DEPS := $(addprefix $(call MKESCAPE,$(BUILDDIR))/, $(C_FILES:.c=.d) $(C_FILES:.S=.d))
 
@@ -320,6 +353,9 @@ all: $(call MKESCAPE,$(BUILDDIR))/BOOTRISCV64.EFI
 endif
 ifeq ($(TARGET),uefi-loongarch64)
 all: $(call MKESCAPE,$(BUILDDIR))/BOOTLOONGARCH64.EFI
+endif
+ifeq ($(TARGET),ieee1275-ppc)
+all: $(call MKESCAPE,$(BUILDDIR))/limine-ieee1275-ppc.elf
 endif
 
 ifeq ($(TARGET),bios)
@@ -587,6 +623,35 @@ $(call MKESCAPE,$(BUILDDIR))/limine.elf: $(OBJ) $(call MKESCAPE,$(BUILDDIR))/ful
 
 endif
 
+ifeq ($(TARGET),ieee1275-ppc)
+
+$(call MKESCAPE,$(BUILDDIR))/full.map.o: $(call MKESCAPE,$(BUILDDIR))/limine_nomap.elf
+	cd '$(call SHESCAPE,$(BUILDDIR))' && \
+		'$(call SHESCAPE,$(SRCDIR))/gensyms.sh' '$(call SHESCAPE,$<)' full 32 '\.text'
+	$(CC_FOR_TARGET) $(CFLAGS_FOR_TARGET) $(CPPFLAGS_FOR_TARGET) -c '$(call SHESCAPE,$(BUILDDIR))/full.map.S' -o '$(call SHESCAPE,$@)'
+	rm -f '$(call SHESCAPE,$(BUILDDIR))/full.map.S' '$(call SHESCAPE,$(BUILDDIR))/full.map.d'
+
+$(call MKESCAPE,$(BUILDDIR))/linker_nomap.ld: linker_ieee1275_ppc.ld.in
+	$(MKDIR_P) '$(call SHESCAPE,$(BUILDDIR))'
+	$(CC_FOR_TARGET) -x c -E -P -undef -DLINKER_NOMAP linker_ieee1275_ppc.ld.in -o '$(call SHESCAPE,$(BUILDDIR))/linker_nomap.ld'
+
+$(call MKESCAPE,$(BUILDDIR))/limine_nomap.elf: $(OBJ)
+	$(MAKE) -f common.mk '$(call SHESCAPE,$(BUILDDIR))/linker_nomap.ld'
+	$(LD_FOR_TARGET) \
+		-T'$(call SHESCAPE,$(BUILDDIR))/linker_nomap.ld' \
+		$(LDFLAGS_FOR_TARGET) '$(call OBJESCAPE,$^)' -o '$(call SHESCAPE,$@)'
+
+$(call MKESCAPE,$(BUILDDIR))/linker.ld: linker_ieee1275_ppc.ld.in
+	$(MKDIR_P) '$(call SHESCAPE,$(BUILDDIR))'
+	$(CC_FOR_TARGET) -x c -E -P -undef linker_ieee1275_ppc.ld.in -o '$(call SHESCAPE,$(BUILDDIR))/linker.ld'
+
+$(call MKESCAPE,$(BUILDDIR))/limine-ieee1275-ppc.elf: $(OBJ) $(call MKESCAPE,$(BUILDDIR))/full.map.o
+	$(MAKE) -f common.mk '$(call SHESCAPE,$(BUILDDIR))/linker.ld'
+	$(LD_FOR_TARGET) \
+		-T'$(call SHESCAPE,$(BUILDDIR))/linker.ld' \
+		$(LDFLAGS_FOR_TARGET) '$(call OBJESCAPE,$^)' -o '$(call SHESCAPE,$@)'
+endif
+
 -include $(HEADER_DEPS)
 
 $(call MKESCAPE,$(BUILDDIR))/%.o: ../%.c
@@ -673,4 +738,14 @@ $(call MKESCAPE,$(BUILDDIR))/%.o: ../%.asm_uefi_ia32
 $(call MKESCAPE,$(BUILDDIR))/%.o: ../%.asm_x86
 	$(MKDIR_P) "$$(dirname '$(call SHESCAPE,$@)')"
 	nasm '$(call SHESCAPE,$<)' $(NASMFLAGS_FOR_TARGET) -o '$(call SHESCAPE,$@)'
+endif
+
+ifeq ($(TARGET),ieee1275-ppc)
+$(call MKESCAPE,$(BUILDDIR))/%.o: ../%.asm_ppc
+	$(MKDIR_P) "$$(dirname '$(call SHESCAPE,$@)')"
+	$(CC_FOR_TARGET) $(CFLAGS_FOR_TARGET) $(CPPFLAGS_FOR_TARGET) -x assembler-with-cpp -c '$(call SHESCAPE,$<)' -o '$(call SHESCAPE,$@)'
+
+$(call MKESCAPE,$(BUILDDIR))/%.o: ../%.asm_ieee1275_ppc
+	$(MKDIR_P) "$$(dirname '$(call SHESCAPE,$@)')"
+	$(CC_FOR_TARGET) $(CFLAGS_FOR_TARGET) $(CPPFLAGS_FOR_TARGET) -x assembler-with-cpp -c '$(call SHESCAPE,$<)' -o '$(call SHESCAPE,$@)'
 endif

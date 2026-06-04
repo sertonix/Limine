@@ -187,6 +187,16 @@ void acpi_get_smbios(void **smbios32, void **smbios64) {
     }
 }
 
+#elif defined (IEEE1275)
+
+void *acpi_get_rsdp(void) {
+    return NULL; // TODO
+}
+
+void acpi_get_smbios(void **smbios32, void **smbios64) {
+    // TODO
+}
+
 #endif
 
 /// Returns the RSDP v2 pointer if available or else NULL.

@@ -308,6 +308,20 @@ fi
 
 AC_SUBST([BUILD_UEFI_CD])
 
+BUILD_IEEE1275_PPC="$BUILD_ALL"
+
+AC_ARG_ENABLE([ieee1275-ppc],
+    [AS_HELP_STRING([--enable-ieee1275-ppc], [enable building the ieee1275 PPC port])],
+    [BUILD_IEEE1275_PPC="$enableval"])
+
+if test "x$BUILD_IEEE1275_PPC" = "xno"; then
+    BUILD_IEEE1275_PPC=""
+else
+    BUILD_IEEE1275_PPC="limine-ieee1275-ppc"
+fi
+
+AC_SUBST([BUILD_IEEE1275_PPC])
+
 if test "x$NEED_NASM" = "xyes"; then
     AC_CHECK_PROG([NASM_FOUND], [nasm], [yes])
     if ! test "x$NASM_FOUND" = "xyes"; then

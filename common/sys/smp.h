@@ -43,6 +43,9 @@ struct limine_mp_info *init_smp(size_t   *cpu_count,
 struct limine_mp_info *init_smp(size_t *cpu_count, uint32_t *bsp_phys_id,
                                 pagemap_t pagemap, uint64_t hhdm_offset);
 
+
+#elif defined (__powerpc__)
+// TODO
 #else
 #error Unknown architecture
 #endif
