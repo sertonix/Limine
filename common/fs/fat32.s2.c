@@ -102,12 +102,15 @@ static int fat32_open_in(struct fat32_context* context, struct fat32_directory_e
 static int fat32_init_context(struct fat32_context* context, struct volume *part) {
     context->part = part;
 
+    DEBUG("fat 1\n");
+
     struct fat32_bpb bpb;
     if (!volume_read(context->part, &bpb, 0, sizeof(struct fat32_bpb))) {
         return 1;
     }
 
     // Sanity check of bpb
+    print("fat %s\n", ((void *)&bpb) + 0x36);
 
     // Checks for FAT12/16
     if (strncmp((((void *)&bpb) + 0x36), "FAT", 3) == 0) {
@@ -127,6 +130,8 @@ static int fat32_init_context(struct fat32_context* context, struct volume *part
     return 1;
 
 signature_valid:;
+
+    DEBUG("fat 2\n");
 
     const uint8_t sector_per_cluster_valid_values[] = { 1, 2, 4, 8, 16, 32, 64, 128 };
     for (size_t i = 0; i < SIZEOF_ARRAY(sector_per_cluster_valid_values); i++) {
@@ -611,6 +616,8 @@ static void fat32_close(struct file_handle *file);
 struct file_handle *fat32_open(struct volume *part, const char *path) {
     struct fat32_context context;
     int r = fat32_init_context(&context, part);
+
+    print("fat32 %d\n", r);
 
     if (r) {
         return NULL;

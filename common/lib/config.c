@@ -146,6 +146,8 @@ int init_config_disk(struct volume *part) {
         goto opened;
     }
 
+    DEBUG("Fail open");
+
     case_insensitive_fopen = old_cif;
     return -1;
 

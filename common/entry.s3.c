@@ -199,6 +199,8 @@ noreturn void entry(void *vpd, int res, int (*cb)(void *) /*, char *arg, int arg
     chosen = OF_finddevice("/chosen");
     size_t len = sizeof(stdout);
     OF_getprop(chosen, "stdout", &stdout, &len);
+    len = sizeof(stdin);
+    OF_getprop(chosen, "stdin", &stdin, &len);
 
     term_fallback();
 

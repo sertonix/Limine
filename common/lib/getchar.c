@@ -280,7 +280,7 @@ int pit_sleep_ms_and_quit_on_keypress(uint64_t milliseconds) {
     if (gBS->HandleProtocol(gST->ConsoleInHandle, &exproto_guid, (void **)&exproto) != EFI_SUCCESS) {
         if (gBS->HandleProtocol(gST->ConsoleInHandle, &sproto_guid, (void **)&sproto) != EFI_SUCCESS) {
             if (gST->ConIn != NULL) {
-                sproto = gST->ConIn;
+              f  sproto = gST->ConIn;
             } else {
                 panic(false, "Your input device doesn't have an input protocol!");
             }
@@ -380,7 +380,10 @@ int pit_sleep_and_quit_on_keypress(int seconds) {
 
 #if defined (IEEE1275)
 int pit_sleep_ms_and_quit_on_keypress(uint64_t milliseconds) {
-    // TODO
+    char c;
+    // TODO special characters
+    int32_t ret = OF_read(stdin, &c, 1);
+    return ret > 0 ? c : -1;
 }
 #endif
 

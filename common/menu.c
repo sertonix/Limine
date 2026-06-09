@@ -1163,7 +1163,7 @@ static void menu_init_term(void) {
 #elif defined (UEFI)
     char *graphics = "yes";
 #elif defined (IEEE1275)
-    char *graphics = "no"; // FIXME
+    char *graphics = "no"; // TODO
 #endif
 
     if (graphics == NULL || strcmp(graphics, "no") != 0) {
@@ -1179,6 +1179,8 @@ static void menu_init_term(void) {
 #elif defined (UEFI)
             serial = true;
             term_fallback();
+#elif defined (IEEE1275)
+            serial = true;
 #endif
         }
     } else {

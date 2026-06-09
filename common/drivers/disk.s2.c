@@ -869,17 +869,9 @@ int disk_read_sectors(struct volume *volume, void *buf, uint64_t block, size_t c
 
 void disk_create_index(void) {
     size_t len = OF_getproplen(chosen, "bootpath");
-    char bootpath[len];
+    char bootpath[len]; // TODO alloc
     OF_getprop(chosen, "bootpath", bootpath, &len);
-    print("%s\n", bootpath);
-//    phandle_t handle = OF_finddevice(bootpath);
-
     ihandle_t handle = OF_open(bootpath);
-
-//    len = OF_getproplen(bootdev, "device_type");
-//    char device_type[len];
-//    OF_getprop(bootdev, "device_type", device_type, &len);
-//    print("%s\n", device_type);
 
     struct volume *block = ext_mem_alloc(sizeof(struct volume));
 

@@ -6,10 +6,6 @@
 #include <stdbool.h>
 #include <stdnoreturn.h>
 
-#if defined (IEEE1275)
-typedef uint32_t phandle_t;
-#endif
-
 #include <fs/file.h>
 #include <lib/part.h>
 #include <lib/libc.h>
@@ -45,6 +41,7 @@ extern bool stage3_loaded;
 
 #if defined (IEEE1275)
 extern int (*openfirmware)(void *);
+typedef uint32_t phandle_t;
 typedef uint32_t ihandle_t;
 extern phandle_t chosen;
 extern ihandle_t stdin, stdout;
